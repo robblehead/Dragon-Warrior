@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   base: './',
@@ -13,6 +14,12 @@ export default defineConfig({
     allowedHosts: true
   },
   build: {
-    target: ['es2020', 'safari14']
+    target: ['es2020', 'safari14'],
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        play: resolve(import.meta.dirname, 'play.html')
+      }
+    }
   }
 });

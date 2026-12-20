@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Play Dragon Warrior (NES Edition) in your browser — an unofficial, non-commercial 8-bit fan tribute with 256x240 pixel art and 2A03 chiptune audio." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="Dragon Warrior (NES Edition)" />
+  <meta property="og:description" content="Unofficial 8-bit NES fan tribute playable in desktop and mobile browsers." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>Play — Dragon Warrior (NES Edition)</title>
+  <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('./fonts/press-start-2p-latin.woff2') format('woff2');
+    }
+
+    :root {
+      --target-size: 28px;
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --target-size: 44px;
+      }
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background: #000000;
+      color: #fcfcfc;
+      font-family: 'Press Start 2P', monospace;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding:
+        max(6px, env(safe-area-inset-top, 0px))
+        max(6px, env(safe-area-inset-right, 0px))
+        max(8px, env(safe-area-inset-bottom, 0px))
+        max(6px, env(safe-area-inset-left, 0px));
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Authentic 4:3 NES Screen Frame */
+    #nes-screen {
+      position: relative;
+      width: min(94vw, calc(80dvh * 256 / 240));
+      aspect-ratio: 256 / 240;
+      background: #000000;
+      border: 4px solid #3c3c3c;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    #nes-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Authentic NES Double-Bordered Window */
+    .nes-win {
+      position: absolute;
+      background: #000000;
+      color: #fcfcfc;
+      border: 3px solid #fcfcfc;
+      box-shadow:
+        0 0 0 3px #000000,
+        inset 0 0 0 3px #000000,
+        inset 0 0 0 5px #fcfcfc;
+      padding: 10px 12px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(9px, 1.55vw, 13px);
+      line-height: 1.65;
+      letter-spacing: 0.5px;
+      z-index: 20;
+    }
+
+    .nes-win.low-hp {
+      color: #f83800;
+      border-color: #f83800;
+      box-shadow:
+        0 0 0 3px #000000,
+        inset 0 0 0 3px #000000,
+        inset 0 0 0 5px #f83800;
+    }
+
+    .win-title {
+      position: absolute;
+      top: -9px;
+      left: 14px;
+      background: #000000;
+      padding: 0 6px;
+      font-size: clamp(8px, 1.3vw, 11px);
+      text-transform: uppercase;
+    }
+
+    /* Left Status Window */
+    #status-box {
+      top: 4%;
+      left: 3.5%;
+      min-width: 24%;
+      padding: 12px 12px 8px 12px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      white-space: pre;
+    }
+
+    /* Right Command Window (2 columns x 4 rows) */
+    #command-menu {
+      top: 4%;
+      right: 3.5%;
+      width: 39%;
+      padding: 14px 12px 10px 12px;
+    }
+
+    .cmd-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+    }
+
+    .menu-option {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 2px 0;
+    }
+
+    .menu-option:hover .cursor-glyph,
+    .menu-option.selected .cursor-glyph {
+      visibility: visible;
+    }
+
+    .cursor-glyph {
+      visibility: hidden;
+      display: inline-block;
+      width: 1em;
+    }
+
+    .menu-option.selected .cursor-glyph {
+      animation: nesBlink 0.75s steps(2, start) infinite;
+    }
+
+    @keyframes nesBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Submenu (Spells, Items, Shops, Choices) */
+    #sub-menu {
+      top: 16%;
+      right: 4%;
+      min-width: 44%;
+      max-width: 66%;
+      max-height: 54%;
+      overflow-y: auto;
+      padding: 14px 14px 10px 14px;
+      z-index: 30;
+    }
+
+    .sub-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sub-option-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .sub-option-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sub-option-row.selected .cursor-glyph,
+    .sub-option-row:hover .cursor-glyph {
+      visibility: visible;
+    }
+
+    .sub-option-row.selected .cursor-glyph {
+      animation: nesBlink 0.75s steps(2, start) infinite;
+    }
+
+    .sub-option-row.disabled {
+      color: #7c7c7c;
+    }
+
+    /* Detailed Status Sheet */
+    #status-detail-window {
+      top: 8%;
+      right: 4%;
+      width: 56%;
+      padding: 16px 14px 12px 14px;
+      z-index: 30;
+    }
+
+    .detail-divider {
+      border-top: 2px solid #fcfcfc;
+      margin: 6px 0;
+    }
+
+    /* Bottom Message Window */
+    #message-window {
+      bottom: 4%;
+      left: 5%;
+      width: 90%;
+      min-height: 24%;
+      max-height: 30%;
+      padding: 12px 14px;
+      z-index: 40;
+      cursor: pointer;
+    }
+
+    #message-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #message-advance {
+      position: absolute;
+      bottom: 8px;
+      right: 12px;
+      font-size: 10px;
+      animation: nesBlink 0.7s steps(2, start) infinite;
+    }
+
+    /* Combat Overlay */
+    #combat-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+      z-index: 25;
+    }
+
+    /* First-Person Black Monster Portrait Frame */
+    #combat-monster-frame {
+      position: absolute;
+      top: 26%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44%;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 26;
+    }
+
+    #combat-monster-canvas {
+      width: 112px;
+      height: 96px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #000000;
+    }
+
+    #combat-monster-name {
+      font-size: clamp(8px, 1.35vw, 11px);
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    /* Combat Command Menu */
+    #combat-cmd-menu {
+      top: 4%;
+      right: 3.5%;
+      width: 38%;
+      padding: 14px 12px 10px 12px;
+      z-index: 30;
+    }
+
+    /* Title Screen Overlay */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 24px;
+    }
+
+    .title-logo {
+      font-size: clamp(18px, 3.6vw, 30px);
+      line-height: 1.5;
+      color: #f8b800;
+      text-shadow: 3px 3px 0 #a81000;
+    }
+
+    .title-sub {
+      font-size: clamp(9px, 1.4vw, 12px);
+      color: #3cbcfc;
+    }
+
+    .title-menu {
+      position: static;
+      min-width: 56%;
+      padding: 14px 18px;
+      text-align: left;
+    }
+
+    /* Bottom Controls Strip outside the NES screen */
+    .controls-footer {
+      font-size: 12px;
+      color: #bcbcbc;
+      text-align: center;
+      line-height: 1.8;
+      padding: 2px 8px;
+      max-width: 96vw;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 10px;
+    }
+
+    .controls-footer button,
+    .controls-footer a.footer-link {
+      background: #000000;
+      color: #fcfcfc;
+      border: 2px solid #7c7c7c;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      padding: 6px 10px;
+      min-height: var(--target-size);
+      min-width: var(--target-size);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .controls-footer button:hover,
+    .controls-footer a.footer-link:hover {
+      border-color: #fcfcfc;
+    }
+
+    .disclaimer-footer {
+      font-size: 10px;
+      color: #9a9a9a;
+      text-align: center;
+      line-height: 1.6;
+      max-width: 92vw;
+      padding-bottom: 2px;
+    }
+
+    /* On-screen NES Touch Controller */
+    #touch-controls {
+      display: none;
+      width: min(94vw, 440px);
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+
+    @media (pointer: coarse) {
+      #touch-controls:not(.force-hide) {
+        display: flex;
+      }
+      body:not(.pad-hidden) #nes-screen {
+        width: min(96vw, calc(54dvh * 256 / 240));
+      }
+      .desktop-hint {
+        display: none;
+      }
+    }
+
+    #touch-controls.force-show {
+      display: flex;
+    }
+
+    body.pad-shown #nes-screen {
+      width: min(96vw, calc(56dvh * 256 / 240));
+    }
+
+    @media (max-width: 600px) {
+      .desktop-hint {
+        display: none;
+      }
+      .nes-win {
+        padding: 8px 9px;
+        font-size: clamp(11px, 2.5vw, 12px);
+      }
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 48px);
+      gap: 2px;
+    }
+
+    .dpad-btn {
+      background: #1c1c1c;
+      color: #fcfcfc;
+      border: 2px solid #7c7c7c;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      border-radius: 4px;
+    }
+
+    .dpad-btn.pressed,
+    .dpad-btn:active {
+      background: #3c3c3c;
+      border-color: #fcfcfc;
+    }
+
+    .dpad-center {
+      background: #141414;
+      border-radius: 4px;
+    }
+
+    .dpad-up    { grid-column: 2; grid-row: 1; }
+    .dpad-left  { grid-column: 1; grid-row: 2; }
+    .dpad-mid   { grid-column: 2; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down  { grid-column: 2; grid-row: 3; }
+
+    .ab-buttons {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .nes-action-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: #a81000;
+      color: #fcfcfc;
+      border: 3px solid #fcfcfc;
+      box-shadow: 0 3px 0 #500000;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nes-action-btn.pressed,
+    .nes-action-btn:active {
+      background: #d82800;
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #500000;
+    }
+
+    .nes-action-btn.btn-b {
+      margin-top: 18px;
+    }
+
+    /* Native Modal Dialog for Export / Import Save Code */
+    #save-code-dialog {
+      margin: auto;
+      background: #000000;
+      color: #fcfcfc;
+      border: 3px solid #fcfcfc;
+      box-shadow:
+        0 0 0 3px #000000,
+        inset 0 0 0 3px #000000,
+        inset 0 0 0 5px #fcfcfc;
+      padding: 18px 16px;
+      width: min(92vw, 500px);
+      max-height: 88dvh;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    #save-code-dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    #save-code-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    #save-code-dialog h1 {
+      font-size: 14px;
+      color: #f8b800;
+      margin-bottom: 12px;
+      text-wrap: balance;
+    }
+
+    #save-code-dialog p {
+      font-size: 12px;
+      color: #d0d0d0;
+      margin-bottom: 12px;
+    }
+
+    #save-code-input {
+      width: 100%;
+      min-height: 92px;
+      background: #101010;
+      color: #fcfcfc;
+      border: 2px solid #7c7c7c;
+      font-family: monospace;
+      font-size: 14px;
+      padding: 8px;
+      resize: vertical;
+      user-select: text;
+      -webkit-user-select: text;
+      margin-bottom: 10px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .dialog-actions button {
+      background: #000000;
+      color: #fcfcfc;
+      border: 2px solid #fcfcfc;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      padding: 8px 10px;
+      min-height: var(--target-size);
+      cursor: pointer;
+    }
+
+    .dialog-actions button:hover {
+      background: #242424;
+    }
+
+    #save-code-status {
+      min-height: 1.5em;
+      font-size: 11px;
+      color: #3cbcfc;
+      margin-bottom: 10px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="nes-screen">
+    <canvas id="nes-canvas" width="256" height="240"></canvas>
+
+    <!-- Title Screen -->
+    <div id="title-screen">
+      <div class="title-logo">DRAGON<br>WARRIOR</div>
+      <div class="title-sub">CHRONICLES OF ALEFGARD</div>
+      <div class="nes-win title-menu">
+        <div id="title-options" class="sub-list"></div>
+      </div>
+      <div style="font-size: 12px; color: #bcbcbc;">PRESS ENTER OR CLICK TO BEGIN</div>
+    </div>
+
+    <!-- Left Status Box -->
+    <div id="status-box" class="nes-win hidden">
+      <div id="status-name" class="win-title">ERDRICK</div>
+      <div class="stat-row"><span>LV</span><span id="stat-lv">1</span></div>
+      <div class="stat-row"><span>HP</span><span id="stat-hp">15</span></div>
+      <div class="stat-row"><span>MP</span><span id="stat-mp">0</span></div>
+      <div class="stat-row"><span>G</span><span id="stat-g">0</span></div>
+      <div class="stat-row"><span>E</span><span id="stat-e">0</span></div>
+    </div>
+
+    <!-- Main 2x4 Command Window -->
+    <div id="command-menu" class="nes-win hidden">
+      <div class="win-title">COMMAND</div>
+      <div id="command-grid" class="cmd-grid"></div>
+    </div>
+
+    <!-- Detailed Status Window -->
+    <div id="status-detail-window" class="nes-win hidden">
+      <div class="win-title">STATUS</div>
+      <div id="status-detail-content"></div>
+    </div>
+
+    <!-- Generic List Submenu (Spells, Items, Shop, Yes/No) -->
+    <div id="sub-menu" class="nes-win hidden">
+      <div id="sub-menu-title" class="win-title">SPELL</div>
+      <div id="sub-menu-list" class="sub-list"></div>
+    </div>
+
+    <!-- First-Person Combat Overlay -->
+    <div id="combat-overlay" class="hidden">
+      <div id="combat-monster-frame" class="nes-win">
+        <canvas id="combat-monster-canvas" width="112" height="96"></canvas>
+        <div id="combat-monster-name">SLIME</div>
+      </div>
+      <div id="combat-cmd-menu" class="nes-win">
+        <div class="win-title">COMMAND</div>
+        <div id="combat-cmd-grid" class="cmd-grid"></div>
+      </div>
+    </div>
+
+    <!-- Bottom NES Dialogue / Combat Log Box -->
+    <div id="message-window" class="nes-win hidden">
+      <div id="message-text"></div>
+      <div id="message-advance" class="hidden">▼</div>
+    </div>
+  </div>
+
+  <!-- On-Screen NES Touch Controller (auto-shown on touch devices, toggleable via PAD) -->
+  <div id="touch-controls" aria-label="On-screen game controller">
+    <div class="dpad" role="group" aria-label="Directional pad">
+      <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move up">▲</button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move left">◀</button>
+      <div class="dpad-center dpad-mid" aria-hidden="true"></div>
+      <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move right">▶</button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move down">▼</button>
+    </div>
+    <div class="ab-buttons" role="group" aria-label="Action buttons">
+      <button type="button" class="nes-action-btn btn-b" data-btn="b" aria-label="B button: Back or cancel">B</button>
+      <button type="button" class="nes-action-btn btn-a" data-btn="a" aria-label="A button: Command or confirm">A</button>
+    </div>
+  </div>
+
+  <div class="controls-footer">
+    <a href="./" class="footer-link">HOME</a>
+    <span id="location-label">TANTEGEL CASTLE 2F</span>
+    <span class="desktop-hint">| ARROWS/WASD: MOVE | ENTER/SPACE/Z: OK | ESC/X: BACK</span>
+    <button id="btn-save-game" type="button">SAVE</button>
+    <button id="btn-save-code" type="button">SAVE CODE</button>
+    <button id="btn-audio-toggle" type="button">AUDIO: ON</button>
+    <button id="btn-pad-toggle" type="button">PAD</button>
+  </div>
+
+  <div class="disclaimer-footer">
+    Unofficial non-commercial fan tribute — not affiliated with Square Enix.
+  </div>
+
+  <!-- Native Modal Dialog for Export / Import Save Code -->
+  <dialog id="save-code-dialog" closedby="any" aria-labelledby="save-code-title">
+    <h1 id="save-code-title">IMPERIAL SCROLL CODE</h1>
+    <p>Copy thy code to back up or transfer thy quest to another device, or paste a code below to restore.</p>
+    <textarea id="save-code-input" spellcheck="false" aria-label="Save code"></textarea>
+    <div id="save-code-status" aria-live="polite"></div>
+    <div class="dialog-actions">
+      <button id="btn-copy-code" type="button">COPY CODE</button>
+      <button id="btn-load-code" type="button">LOAD CODE</button>
+      <form method="dialog">
+        <button value="close" autofocus>CLOSE</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
