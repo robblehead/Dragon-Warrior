@@ -87,8 +87,10 @@ export class DragonWarriorGame {
     const validDirs = ['up', 'down', 'left', 'right'];
     const mapId = typeof data.mapId === 'string' && MAPS[data.mapId] ? data.mapId : 'tantegel_throne';
     const targetMap = MAPS[mapId];
-    const maxX = Math.max(0, (targetMap.width || 1) - 1);
-    const maxY = Math.max(0, (targetMap.height || 1) - 1);
+    const mapHeight = Array.isArray(targetMap.grid) ? targetMap.grid.length : 1;
+    const mapWidth = mapHeight > 0 && targetMap.grid[0] ? targetMap.grid[0].length : 1;
+    const maxX = Math.max(0, mapWidth - 1);
+    const maxY = Math.max(0, mapHeight - 1);
     const defaultX = mapId === 'tantegel_throne' ? 5 : Math.floor(maxX / 2);
     const defaultY = mapId === 'tantegel_throne' ? 2 : Math.floor(maxY / 2);
     const x = Number.isFinite(data.x) ? Math.max(0, Math.min(maxX, Math.trunc(data.x))) : defaultX;

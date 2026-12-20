@@ -166,6 +166,8 @@ assert.equal(okRes.ok, true, 'Valid save code must import cleanly');
 assert.equal(restoredGame.player.stats.gold, 777, 'Imported save must preserve gold');
 assert.equal(restoredGame.rainbowBridgeBuilt, true, 'Imported save must preserve world flags');
 assert.equal(restoredGame.currentMapId, 'overworld', 'Imported save must preserve map');
+assert.equal(restoredGame.player.x, 23, 'Imported save must preserve player X coordinate');
+assert.equal(restoredGame.player.y, 30, 'Imported save must preserve player Y coordinate');
 console.log('✓ Save Code export/import and validation passed');
 
 console.log('\n=================================================');
