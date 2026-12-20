@@ -36,106 +36,140 @@ export const SOLID_TILES = new Set([
   'MOUNTAIN', 'WATER', 'BRICK_WALL', 'LOCKED_DOOR', 'COUNTER', 'WATER_FOUNTAIN', 'VOID'
 ]);
 
+export const OVERWORLD_SIZE = 120;
+export const TANTEGEL_POS = { x: 43, y: 43 };
+export const RAINBOW_BRIDGE_POS = { x: 37, y: 49 };
+export const RAINBOW_CAPE_POS = { x: 38, y: 49 };
+
 export function buildOverworldGrid() {
-  const size = 64;
+  const size = OVERWORLD_SIZE;
   const grid = Array.from({ length: size }, () => Array(size).fill('~'));
 
   const fillRect = (x0, y0, x1, y1, ch) => {
-    for (let y = Math.max(2, y0); y <= Math.min(size - 3, y1); y++) {
-      for (let x = Math.max(2, x0); x <= Math.min(size - 3, x1); x++) {
+    for (let y = Math.max(3, y0); y <= Math.min(size - 4, y1); y++) {
+      for (let x = Math.max(3, x0); x <= Math.min(size - 4, x1); x++) {
         grid[y][x] = ch;
       }
     }
   };
 
-  // 1. Main Northern & Central Continent (Tantegel, Brecconary, Garinham)
-  fillRect(6, 5, 36, 35, '.');
-  // Trim ocean bay in center-west for Charlock Island
-  fillRect(14, 24, 24, 37, '~');
-  // Western Cape extending toward Charlock
-  fillRect(23, 28, 26, 33, '.');
-  // Charlock Island
-  fillRect(16, 27, 21, 33, 'h');
-  fillRect(17, 28, 20, 32, 'd');
-  grid[30][21] = '.'; // Charlock landing shore facing Rainbow Bridge at (22, 30)
-  grid[30][19] = 'C'; // Charlock Castle
+  // =========================================================================
+  // 1. NORTHWEST & CENTRAL CONTINENT (Garinham, Mountain Cave, Tantegel, Brecconary)
+  // =========================================================================
+  fillRect(8, 6, 65, 64, '.');
 
-  // Northwest mountains & forests around Garinham
-  fillRect(5, 5, 16, 15, 'h');
-  fillRect(7, 7, 13, 13, '.');
-  fillRect(14, 6, 21, 14, 'f');
-  fillRect(18, 12, 23, 18, 'M');
-  grid[18][21] = 'h';
-  grid[18][22] = '='; // Northern bridge toward Tantegel central plains
-  grid[10][10] = 'T'; // Garinham
+  // Trim central-west ocean bay for Charlock Island
+  fillRect(24, 41, 41, 68, '~');
+  // Western Cape extending west from Tantegel plains toward Charlock Island
+  fillRect(38, 46, 44, 53, '.');
+  grid[49][38] = '.'; // Western Cape launch tile facing Rainbow Bridge at (37, 49)
 
-  // Mountain Cave peninsula in NW-center
-  fillRect(11, 18, 17, 23, 'h');
-  fillRect(12, 19, 16, 22, '.');
-  grid[20][14] = 'v'; // Mountain Cave
+  // Charlock Island (looming across the bay SW of Tantegel)
+  fillRect(26, 44, 36, 55, 'h');
+  fillRect(28, 46, 34, 53, 'd');
+  fillRect(29, 47, 33, 52, '.');
+  grid[49][36] = '.'; // Charlock landing shore facing Rainbow Bridge at (37, 49)
+  grid[49][35] = '.';
+  grid[49][31] = 'C'; // Charlock Castle
+
+  // Northwest mountains, hills & forests around Garinham
+  fillRect(8, 6, 30, 24, 'h');
+  fillRect(10, 8, 22, 18, '.');
+  fillRect(22, 8, 36, 22, 'f');
+  // Mountain barrier with northern bridge pass into Garinham
+  fillRect(34, 18, 42, 34, 'M');
+  grid[28][34] = 'h';
+  grid[28][35] = 'h';
+  grid[28][36] = '='; // Northern bridge toward Tantegel plains
+  grid[28][37] = '.';
+  grid[28][38] = '.';
+  grid[28][39] = '.';
+  grid[28][40] = '.';
+  grid[28][41] = '.';
+  grid[28][42] = '.';
+  grid[12][12] = 'T'; // Town of Garinham
+
+  // Mountain Cave peninsula (NW-central)
+  fillRect(14, 28, 32, 39, 'h');
+  fillRect(19, 31, 28, 37, '.');
+  grid[34][24] = 'v'; // Mountain Cave
 
   // Central Tantegel & Brecconary plains
-  fillRect(25, 22, 35, 33, '.');
-  fillRect(26, 23, 27, 25, 'f');
-  fillRect(31, 22, 34, 25, 'f');
-  fillRect(29, 31, 34, 34, 'h');
-  grid[28][28] = 'C'; // Tantegel Castle
-  grid[27][34] = 'T'; // Brecconary
+  fillRect(40, 36, 62, 54, '.');
+  fillRect(40, 36, 44, 40, 'f');
+  fillRect(52, 35, 59, 42, 'f');
+  fillRect(46, 48, 57, 55, 'h');
+  grid[43][43] = 'C'; // Tantegel Castle (authentic NES coordinates!)
+  grid[41][48] = 'T'; // Town of Brecconary (authentic NES coordinates!)
 
-  // River dividing central plains from Eastern Kol/Swamp continent
-  fillRect(36, 5, 39, 44, '~');
-  grid[24][36] = '='; grid[24][37] = '='; grid[24][38] = '='; grid[24][39] = '=';
+  // Great Eastern River dividing central plains from Kol / Swamp / Rimuldar continent
+  fillRect(66, 6, 71, 84, '~');
+  // Eastern bridge connecting Brecconary plains to Kol continent
+  for (let bx = 66; bx <= 71; bx++) {
+    grid[42][bx] = '=';
+  }
 
-  // 2. Eastern Continent: Kol (North), Swamp Cave & Rimuldar (Mid-East), Rainbow Shrine (SE)
-  fillRect(40, 4, 58, 59, '.');
+  // =========================================================================
+  // 2. EASTERN CONTINENT (Kol, Shrine of Rain, Swamp Cave, Rimuldar, Rainbow Shrine)
+  // =========================================================================
+  fillRect(72, 6, 114, 114, '.');
+
   // Kol northern forest & hills
-  fillRect(42, 6, 56, 16, 'f');
-  fillRect(45, 9, 52, 14, '.');
-  grid[12][48] = 'T'; // Town of Kol
+  fillRect(76, 10, 106, 28, 'f');
+  fillRect(88, 14, 102, 23, '.');
+  grid[18][96] = 'T'; // Village of Kol
 
   // Rain Shrine on northeast headland
-  fillRect(51, 4, 57, 8, 'h');
-  grid[6][54] = 'H'; // Shrine of Rain
+  fillRect(102, 6, 113, 15, 'h');
+  grid[10][108] = 'H'; // Shrine of Rain
 
-  // Mountain ridge dividing North Kol from Rimuldar/Swamp (forces passage via Swamp Cave!)
-  fillRect(40, 31, 58, 33, 'M');
+  // Eastern Mountain Ridge dividing North Kol from Rimuldar (forces passage via Swamp Cave!)
+  fillRect(72, 54, 114, 58, 'M');
+
   // Poison Swamp above & below Swamp Cave
-  fillRect(44, 25, 52, 30, 's');
-  grid[28][48] = 'v'; // Swamp Cave North Entrance
-  fillRect(45, 34, 53, 39, 's');
-  grid[36][48] = 'v'; // Swamp Cave South Exit
+  fillRect(86, 42, 104, 53, 's');
+  grid[48][96] = 'v'; // Swamp Cave North Entrance
+  fillRect(86, 59, 105, 68, 's');
+  grid[62][96] = 'v'; // Swamp Cave South Exit
 
-  // Rimuldar Island / Peninsula surrounded by water moat with bridges
-  fillRect(49, 41, 56, 48, '~');
-  fillRect(50, 42, 55, 47, '.');
-  grid[44][49] = '=';
-  grid[44][52] = 'T'; // Town of Rimuldar
+  // Rimuldar Peninsula surrounded by water moat with western bridge
+  fillRect(95, 70, 110, 84, '~');
+  fillRect(97, 72, 108, 82, '.');
+  grid[76][95] = '=';
+  grid[76][96] = '=';
+  grid[76][102] = 'T'; // Town of Rimuldar
 
-  // Southern Poison Marsh & Sacred Shrine of the Rainbow
-  fillRect(42, 50, 56, 58, 's');
-  fillRect(52, 54, 57, 58, '.');
-  grid[56][54] = 'H'; // Shrine of the Rainbow
-  // Note: (44, 54) is toxic swamp holding Erdrick's Token via SEARCH!
+  // Southern Poison Marsh & Shrine of the Rainbow
+  fillRect(74, 96, 106, 115, 's');
+  fillRect(100, 103, 113, 114, '.');
+  grid[108][106] = 'H'; // Shrine of the Rainbow
+  // Note: (83, 113) is 70 south, 40 east of Tantegel (43, 43) — Erdrick's Token via SEARCH!
 
-  // 3. Southern Continent: Cantlin & Damdara Desert
-  fillRect(10, 42, 41, 59, '.');
-  // Ocean channel separating Cantlin from Tantegel, bridged at x=34
-  fillRect(24, 38, 39, 46, '~');
-  fillRect(32, 36, 36, 51, '.');
-  grid[42][34] = '='; // Northern bridge toward Cantlin
-  fillRect(29, 48, 39, 52, 'M');
-  grid[49][34] = '.';
-  grid[50][34] = '='; // Golem Guard Pass
-  grid[51][34] = '.';
-  fillRect(30, 52, 38, 58, '.');
-  grid[55][34] = 'T'; // Fortress Town of Cantlin
+  // =========================================================================
+  // 3. SOUTHERN CONTINENT (Cantlin & Damdara Desert)
+  // =========================================================================
+  fillRect(12, 78, 73, 114, '.');
 
-  // Southwest Damdara Desert
-  fillRect(10, 44, 23, 56, 'd');
-  fillRect(13, 46, 20, 51, 'd');
-  grid[48][16] = 'T'; // Damdara Ruins
+  // Southern ocean channel separating Central Continent from Cantlin, bridged at x=68
+  fillRect(24, 65, 65, 79, '~');
+  // Approach road from Eastern/Southern bridge into Cantlin
+  fillRect(62, 74, 73, 86, '.');
+  grid[80][68] = '='; // Northern bridge toward Cantlin
 
-  // Ensure shore border around continent edges looks crisp
+  // Mountain ring guarding Cantlin with the narrow Golem Pass at (68, 94)
+  fillRect(56, 91, 74, 97, 'M');
+  for (let py = 91; py <= 97; py++) {
+    grid[py][68] = py === 94 ? '=' : '.';
+  }
+  fillRect(58, 98, 73, 112, '.');
+  grid[104][68] = 'T'; // Fortress Town of Cantlin
+
+  // Southwest Damdara Desert & Hills
+  fillRect(12, 82, 46, 110, 'd');
+  fillRect(14, 80, 38, 86, 'h');
+  fillRect(20, 88, 34, 98, 'd');
+  grid[92][26] = 'T'; // Ruins of Damdara
+
   return grid.map(row => row.join(''));
 }
 
@@ -277,8 +311,8 @@ export const MAPS = {
     warps: [
       { x: 9, y: 2, targetMap: 'tantegel_throne', targetX: 5, targetY: 8, dir: 'up' },
       { x: 17, y: 1, targetMap: 'tantegel_vault', targetX: 4, targetY: 1, dir: 'down' },
-      { x: 8, y: 17, targetMap: 'overworld', targetX: 28, targetY: 28, dir: 'down' },
-      { x: 9, y: 17, targetMap: 'overworld', targetX: 28, targetY: 28, dir: 'down' },
+      { x: 8, y: 17, targetMap: 'overworld', targetX: 43, targetY: 43, dir: 'down' },
+      { x: 9, y: 17, targetMap: 'overworld', targetX: 43, targetY: 43, dir: 'down' },
     ],
     chests: [
       { id: 'castle_herb_1', x: 3, y: 9, item: 'herb', amount: 1, label: 'a Medicinal Herb' },
@@ -359,35 +393,35 @@ export const MAPS = {
     isOverworld: true,
     grid: buildOverworldGrid(),
     warps: [
-      { x: 28, y: 28, targetMap: 'tantegel_courtyard', targetX: 8, targetY: 16, dir: 'up' },
-      { x: 34, y: 27, targetMap: 'brecconary', targetX: 1, targetY: 8, dir: 'right' },
-      { x: 10, y: 10, targetMap: 'garinham', targetX: 1, targetY: 7, dir: 'right' },
-      { x: 14, y: 20, targetMap: 'mountain_cave', targetX: 7, targetY: 13, dir: 'up' },
-      { x: 48, y: 12, targetMap: 'kol_town', targetX: 1, targetY: 7, dir: 'right' },
-      { x: 54, y: 6,  targetMap: 'rain_shrine', targetX: 5, targetY: 8, dir: 'up' },
-      { x: 48, y: 28, targetMap: 'swamp_cave', targetX: 4, targetY: 2, dir: 'down' },
-      { x: 48, y: 36, targetMap: 'swamp_cave', targetX: 4, targetY: 21, dir: 'up' },
-      { x: 52, y: 44, targetMap: 'rimuldar', targetX: 1, targetY: 7, dir: 'right' },
-      { x: 54, y: 56, targetMap: 'rainbow_shrine', targetX: 5, targetY: 8, dir: 'up' },
-      { x: 34, y: 55, targetMap: 'cantlin', targetX: 7, targetY: 1, dir: 'down' },
-      { x: 16, y: 48, targetMap: 'damdara', targetX: 1, targetY: 7, dir: 'right' },
-      { x: 19, y: 30, targetMap: 'charlock_castle', targetX: 9, targetY: 17, dir: 'up' },
+      { x: 43, y: 43, targetMap: 'tantegel_courtyard', targetX: 8, targetY: 16, dir: 'up' },
+      { x: 48, y: 41, targetMap: 'brecconary', targetX: 1, targetY: 8, dir: 'right' },
+      { x: 12, y: 12, targetMap: 'garinham', targetX: 1, targetY: 7, dir: 'right' },
+      { x: 24, y: 34, targetMap: 'mountain_cave', targetX: 7, targetY: 13, dir: 'up' },
+      { x: 96, y: 18, targetMap: 'kol_town', targetX: 1, targetY: 7, dir: 'right' },
+      { x: 108, y: 10, targetMap: 'rain_shrine', targetX: 5, targetY: 8, dir: 'up' },
+      { x: 96, y: 48, targetMap: 'swamp_cave', targetX: 4, targetY: 2, dir: 'down' },
+      { x: 96, y: 62, targetMap: 'swamp_cave', targetX: 4, targetY: 21, dir: 'up' },
+      { x: 102, y: 76, targetMap: 'rimuldar', targetX: 1, targetY: 7, dir: 'right' },
+      { x: 106, y: 108, targetMap: 'rainbow_shrine', targetX: 5, targetY: 8, dir: 'up' },
+      { x: 68, y: 104, targetMap: 'cantlin', targetX: 7, targetY: 1, dir: 'down' },
+      { x: 26, y: 92, targetMap: 'damdara', targetX: 1, targetY: 7, dir: 'right' },
+      { x: 31, y: 49, targetMap: 'charlock_castle', targetX: 9, targetY: 17, dir: 'up' },
     ],
     bosses: [
       {
         id: 'cantlin_golem',
         monsterType: 'golem',
         mapSprite: 'guard',
-        x: 34,
-        y: 50,
+        x: 68,
+        y: 94,
         preMessage: "A massive Stone Golem blocks the pass to Cantlin!",
       }
     ],
     searchSpots: [
       {
         id: 'erdrick_token',
-        x: 44,
-        y: 54,
+        x: 83,
+        y: 113,
         flag: 'erdrickToken',
         foundMsg: "Erdrick searches the noxious mire... Thou hast unearthed Erdrick's Token!",
       }
@@ -418,7 +452,7 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 0, y: 8, targetMap: 'overworld', targetX: 34, targetY: 27, dir: 'down' },
+      { x: 0, y: 8, targetMap: 'overworld', targetX: 48, targetY: 41, dir: 'down' },
     ],
     npcs: [
       {
@@ -510,7 +544,7 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 0, y: 7, targetMap: 'overworld', targetX: 10, targetY: 10, dir: 'down' },
+      { x: 0, y: 7, targetMap: 'overworld', targetX: 12, targetY: 12, dir: 'down' },
     ],
     chests: [
       { id: 'garinham_gold', x: 2, y: 10, item: 'gold', amount: 300, label: '300 Gold' },
@@ -579,7 +613,7 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 0, y: 7, targetMap: 'overworld', targetX: 48, targetY: 12, dir: 'down' },
+      { x: 0, y: 7, targetMap: 'overworld', targetX: 96, targetY: 18, dir: 'down' },
     ],
     searchSpots: [
       {
@@ -653,7 +687,7 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 0, y: 7, targetMap: 'overworld', targetX: 52, targetY: 44, dir: 'down' },
+      { x: 0, y: 7, targetMap: 'overworld', targetX: 102, targetY: 76, dir: 'down' },
     ],
     npcs: [
       {
@@ -703,7 +737,7 @@ export const MAPS = {
         x: 11,
         y: 7,
         dialogue: () => [
-          "Erdrick's Token lies hidden in the poison swamp southwest of Rimuldar (10 steps west, 10 steps south of here).",
+          "Erdrick's Token lies hidden in the poison swamp far to the south—70 steps south and 40 steps east of Tantegel Castle.",
           "Bring the Sunstone, Staff of Rain, and Erdrick's Token to the Shrine to the southeast!"
         ]
       }
@@ -732,8 +766,8 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 7, y: 0, targetMap: 'overworld', targetX: 34, targetY: 55, dir: 'up' },
-      { x: 8, y: 0, targetMap: 'overworld', targetX: 34, targetY: 55, dir: 'up' },
+      { x: 7, y: 0, targetMap: 'overworld', targetX: 68, targetY: 104, dir: 'up' },
+      { x: 8, y: 0, targetMap: 'overworld', targetX: 68, targetY: 104, dir: 'up' },
     ],
     npcs: [
       {
@@ -812,7 +846,7 @@ export const MAPS = {
       '################',
     ],
     warps: [
-      { x: 0, y: 7, targetMap: 'overworld', targetX: 16, targetY: 48, dir: 'down' },
+      { x: 0, y: 7, targetMap: 'overworld', targetX: 26, targetY: 92, dir: 'down' },
     ],
     bosses: [
       {
@@ -861,7 +895,7 @@ export const MAPS = {
       '###############',
     ],
     warps: [
-      { x: 7, y: 13, targetMap: 'overworld', targetX: 14, targetY: 20, dir: 'down' },
+      { x: 7, y: 13, targetMap: 'overworld', targetX: 24, targetY: 34, dir: 'down' },
     ],
     chests: [
       { id: 'mtn_ring', x: 1, y: 1, item: 'fighterRing', amount: 1, label: "the Fighter's Ring" },
@@ -903,8 +937,8 @@ export const MAPS = {
       '###############',
     ],
     warps: [
-      { x: 3, y: 2, targetMap: 'overworld', targetX: 48, targetY: 28, dir: 'up' },
-      { x: 4, y: 21, targetMap: 'overworld', targetX: 48, targetY: 36, dir: 'down' },
+      { x: 3, y: 2, targetMap: 'overworld', targetX: 96, targetY: 48, dir: 'up' },
+      { x: 4, y: 21, targetMap: 'overworld', targetX: 96, targetY: 62, dir: 'down' },
     ],
     bosses: [
       {
@@ -963,7 +997,7 @@ export const MAPS = {
       '###########',
     ],
     warps: [
-      { x: 5, y: 8, targetMap: 'overworld', targetX: 54, targetY: 6, dir: 'down' },
+      { x: 5, y: 8, targetMap: 'overworld', targetX: 108, targetY: 10, dir: 'down' },
     ],
     npcs: [
       {
@@ -1012,7 +1046,7 @@ export const MAPS = {
       '###########',
     ],
     warps: [
-      { x: 5, y: 8, targetMap: 'overworld', targetX: 54, targetY: 56, dir: 'down' },
+      { x: 5, y: 8, targetMap: 'overworld', targetX: 106, targetY: 108, dir: 'down' },
     ],
     npcs: [
       {
@@ -1077,7 +1111,7 @@ export const MAPS = {
       '###################',
     ],
     warps: [
-      { x: 9, y: 17, targetMap: 'overworld', targetX: 19, targetY: 30, dir: 'down' },
+      { x: 9, y: 17, targetMap: 'overworld', targetX: 31, targetY: 49, dir: 'down' },
     ],
     chests: [
       { id: 'charlock_erdrick_sword', x: 4, y: 4, item: 'erdrickSword', amount: 1, label: "Erdrick's Sword" },
@@ -1098,12 +1132,12 @@ export const MAPS = {
 };
 
 export function getOverworldZone(x, y) {
-  const dTantegel = Math.hypot(x - 28, y - 28);
-  if (dTantegel <= 7) return 0; // Slimes & Red Slimes
-  if (x <= 22 && y >= 26 && y <= 34) return 5; // Charlock Island
-  if (y >= 44 && x <= 24) return 5; // Damdara Desert
-  if (y >= 40) return 4; // Rimuldar / Cantlin South
-  if (x >= 40) return 3; // Kol / Swamp East
-  if (x <= 24 && y <= 24) return 2; // Garinham / Mountain NW
+  const dTantegel = Math.hypot(x - TANTEGEL_POS.x, y - TANTEGEL_POS.y);
+  if (dTantegel <= 12) return 0; // Slimes & Red Slimes around Tantegel
+  if (x >= 26 && x <= 36 && y >= 43 && y <= 56) return 5; // Charlock Island
+  if (y >= 80 && x <= 48) return 5; // Damdara Desert
+  if (y >= 72) return 4; // Rimuldar / Cantlin / Southern Marsh
+  if (x >= 72) return 3; // Kol / Swamp East
+  if (x <= 36 && y <= 40) return 2; // Garinham / Mountain Cave NW
   return 1; // Central Outskirts
 }

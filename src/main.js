@@ -3,12 +3,12 @@ import { soundEngine } from './audio/synth.js';
 import { musicManager } from './audio/music.js';
 import { NESRenderer } from './graphics/renderer.js';
 import { PlayerCharacter, ARMORS, WEAPONS } from './entities/player.js';
-import { MAPS, CHAR_TO_TILE, SOLID_TILES } from './world/maps.js';
+import { MAPS, CHAR_TO_TILE, SOLID_TILES, TANTEGEL_POS, RAINBOW_BRIDGE_POS, RAINBOW_CAPE_POS } from './world/maps.js';
 import { CombatEngine } from './combat/combatEngine.js';
 import { GameUI } from './ui/hud.js';
 
 const SAVE_KEY = 'dragon_warrior_nes_save_v1';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 const SAVE_CODE_PREFIX = 'DW1:';
 
 const DIR_DELTAS = {
@@ -93,9 +93,17 @@ export class DragonWarriorGame {
     const maxY = Math.max(0, mapHeight - 1);
     const defaultX = mapId === 'tantegel_throne' ? 5 : Math.floor(maxX / 2);
     const defaultY = mapId === 'tantegel_throne' ? 2 : Math.floor(maxY / 2);
-    const x = Number.isFinite(data.x) ? Math.max(0, Math.min(maxX, Math.trunc(data.x))) : defaultX;
-    const y = Number.isFinite(data.y) ? Math.max(0, Math.min(maxY, Math.trunc(data.y))) : defaultY;
-    const dir = validDirs.includes(data.dir) ? data.dir : 'up';
+    let x = Number.isFinite(data.x) ? Math.max(0, Math.min(maxX, Math.trunc(data.x))) : defaultX;
+    let y = Number.isFinite(data.y) ? Math.max(0, Math.min(maxY, Math.trunc(data.y))) : defaultY;
+    let dir = validDirs.includes(data.dir) ? data.dir : 'up';
+
+    // Migrate v1 (64x64) overworld saves safely to Tantegel entrance on the 120x120 overworld
+    const saveVersion = Number.isFinite(data.version) ? data.version : 1;
+    if (saveVersion < 2 && mapId === 'overworld') {
+      x = TANTEGEL_POS.x;
+      y = TANTEGEL_POS.y;
+      dir = 'down';
+    }
 
     const heroName = typeof data.stats?.name === 'string' && data.stats.name.trim()
       ? data.stats.name.trim().slice(0, 12)
@@ -229,7 +237,7 @@ export class DragonWarriorGame {
     }
 
     // Dynamic Rainbow Bridge over strait to Charlock
-    if (map.id === 'overworld' && this.rainbowBridgeBuilt && x === 22 && y === 30) {
+    if (map.id === 'overworld' && this.rainbowBridgeBuilt && x === RAINBOW_BRIDGE_POS.x && y === RAINBOW_BRIDGE_POS.y) {
       return 'BRIDGE';
     }
 
@@ -598,7 +606,7 @@ export class DragonWarriorGame {
       }
     } else if (spell === 'RETURN') {
       if (this.currentMap.isOverworld) {
-        this.warpTo('overworld', 28, 28, 'down');
+        this.warpTo('overworld', TANTEGEL_POS.x, TANTEGEL_POS.y, 'down');
         this.ui?.queueMessages(["Erdrick is borne upon mystic winds back to Tantegel Castle!"]);
       } else {
         this.ui?.queueMessages(["RETURN may only be cast outdoors!"]);
@@ -670,7 +678,7 @@ export class DragonWarriorGame {
             return;
           }
           inv.wings--;
-          this.warpTo('overworld', 28, 28, 'down');
+          this.warpTo('overworld', TANTEGEL_POS.x, TANTEGEL_POS.y, 'down');
           this.ui.queueMessages(["The Wyvern Wing lifts Erdrick swiftly back to Tantegel Castle!"]);
         },
       });
@@ -709,7 +717,11 @@ export class DragonWarriorGame {
         label: 'RAINBOW DROP',
         onSelect: () => {
           this.ui.closeMenusToField();
-          if (this.currentMapId === 'overworld' && !this.rainbowBridgeBuilt && Math.hypot(p.x - 23, p.y - 30) <= 1.5) {
+          if (
+            this.currentMapId === 'overworld' &&
+            !this.rainbowBridgeBuilt &&
+            Math.hypot(p.x - RAINBOW_CAPE_POS.x, p.y - RAINBOW_CAPE_POS.y) <= 1.5
+          ) {
             this.rainbowBridgeBuilt = true;
             soundEngine.playSFX('level_up');
             this.renderer?.triggerFlash('#fcfcfc', 750, true);

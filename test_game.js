@@ -4,6 +4,7 @@ import { soundEngine } from './src/audio/synth.js';
 import { DragonWarriorGame } from './src/main.js';
 import { MONSTERS } from './src/entities/monsters.js';
 import { WEAPONS, ARMORS, SHIELDS } from './src/entities/player.js';
+import { MAPS, TANTEGEL_POS, RAINBOW_BRIDGE_POS, RAINBOW_CAPE_POS, SOLID_TILES } from './src/world/maps.js';
 
 console.log('--- Starting Dragon Warrior (NES Edition) System Tests ---');
 
@@ -142,10 +143,10 @@ assert.equal(game.defeatedBosses.has('dragonlord_final'), true);
 console.log('✓ Dragonlord 2-Phase transformation and Ball of Light victory passed');
 
 // 10. Test Rainbow Drop bridge & Dungeon Darkness radius
-game.warpTo('overworld', 23, 30, 'left', true);
-assert.equal(game.getEffectiveTile(game.currentMap, 22, 30), 'WATER');
+game.warpTo('overworld', RAINBOW_CAPE_POS.x, RAINBOW_CAPE_POS.y, 'left', true);
+assert.equal(game.getEffectiveTile(game.currentMap, RAINBOW_BRIDGE_POS.x, RAINBOW_BRIDGE_POS.y), 'WATER');
 game.rainbowBridgeBuilt = true;
-assert.equal(game.getEffectiveTile(game.currentMap, 22, 30), 'BRIDGE');
+assert.equal(game.getEffectiveTile(game.currentMap, RAINBOW_BRIDGE_POS.x, RAINBOW_BRIDGE_POS.y), 'BRIDGE');
 assert.equal(game.player.getLightRadius(), 0);
 game.player.torchSteps = 50;
 assert.equal(game.player.getLightRadius(), 1);
@@ -153,7 +154,7 @@ game.player.radiantSteps = 150;
 assert.equal(game.player.getLightRadius(), 3);
 console.log('✓ Rainbow Bridge and Dungeon Darkness light radius passed');
 
-// 11. Test Save Code export/import round-trip & validation
+// 11. Test Save Code export/import round-trip, v1->v2 migration & validation
 game.player.stats.gold = 777;
 const code = game.exportSaveCode();
 assert.ok(code.startsWith('DW1:'), 'Save code must start with DW1: prefix');
@@ -166,9 +167,76 @@ assert.equal(okRes.ok, true, 'Valid save code must import cleanly');
 assert.equal(restoredGame.player.stats.gold, 777, 'Imported save must preserve gold');
 assert.equal(restoredGame.rainbowBridgeBuilt, true, 'Imported save must preserve world flags');
 assert.equal(restoredGame.currentMapId, 'overworld', 'Imported save must preserve map');
-assert.equal(restoredGame.player.x, 23, 'Imported save must preserve player X coordinate');
-assert.equal(restoredGame.player.y, 30, 'Imported save must preserve player Y coordinate');
-console.log('✓ Save Code export/import and validation passed');
+assert.equal(restoredGame.player.x, RAINBOW_CAPE_POS.x, 'Imported save must preserve player X coordinate');
+assert.equal(restoredGame.player.y, RAINBOW_CAPE_POS.y, 'Imported save must preserve player Y coordinate');
+
+// v1 (64x64) overworld save must safely migrate to Tantegel on 120x120 map
+const v1Payload = { version: 1, mapId: 'overworld', x: 23, y: 30, dir: 'left', stats: { name: 'ERDRICK', gold: 500 } };
+const v1Code = 'DW1:' + Buffer.from(JSON.stringify(v1Payload), 'utf8').toString('base64');
+const migratedGame = new DragonWarriorGame(true);
+assert.equal(migratedGame.importSaveCode(v1Code).ok, true, 'v1 save must import cleanly');
+assert.equal(migratedGame.player.x, TANTEGEL_POS.x, 'v1 overworld save must migrate to Tantegel X');
+assert.equal(migratedGame.player.y, TANTEGEL_POS.y, 'v1 overworld save must migrate to Tantegel Y');
+assert.equal(migratedGame.player.stats.gold, 500, 'v1 migration must preserve gold');
+console.log('✓ Save Code export/import, v1->v2 migration, and validation passed');
+
+// 12. Test 120x120 Alefgard dimensions & BFS landmark reachability
+const ow = MAPS.overworld;
+assert.equal(ow.grid.length, 120, 'Overworld height must be 120');
+assert.equal(ow.grid.every((row) => row.length === 120), true, 'Every overworld row must be 120 tiles wide');
+
+function bfsReachable(testGame, startX, startY) {
+  const visited = new Set([`${startX},${startY}`]);
+  const q = [[startX, startY]];
+  while (q.length > 0) {
+    const [cx, cy] = q.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      const key = `${nx},${ny}`;
+      if (nx < 0 || ny < 0 || nx >= 120 || ny >= 120 || visited.has(key)) continue;
+      const tile = testGame.getEffectiveTile(ow, nx, ny);
+      if (!SOLID_TILES.has(tile)) {
+        visited.add(key);
+        q.push([nx, ny]);
+      }
+    }
+  }
+  return visited;
+}
+
+const navGame = new DragonWarriorGame(true);
+navGame.rainbowBridgeBuilt = false;
+const northReach = bfsReachable(navGame, TANTEGEL_POS.x, TANTEGEL_POS.y);
+for (const [label, x, y] of [
+  ['Brecconary', 48, 41],
+  ['Garinham', 12, 12],
+  ['Mountain Cave', 24, 34],
+  ['Kol', 96, 18],
+  ['Shrine of Rain', 108, 10],
+  ['Swamp Cave North', 96, 48],
+  ['Western Cape', RAINBOW_CAPE_POS.x, RAINBOW_CAPE_POS.y],
+]) {
+  assert.ok(northReach.has(`${x},${y}`), `${label} (${x},${y}) must be reachable from Tantegel`);
+}
+assert.equal(northReach.has('31,49'), false, 'Charlock Castle must NOT be reachable before Rainbow Bridge');
+assert.equal(northReach.has('102,76'), false, 'Rimuldar must NOT be reachable without passing Swamp Cave');
+
+const southReach = bfsReachable(navGame, 96, 62); // Swamp Cave South exit
+for (const [label, x, y] of [
+  ['Rimuldar', 102, 76],
+  ['Shrine of the Rainbow', 106, 108],
+  ["Erdrick's Token", 83, 113],
+  ['Cantlin', 68, 104],
+  ['Damdara', 26, 92],
+]) {
+  assert.ok(southReach.has(`${x},${y}`), `${label} (${x},${y}) must be reachable from Swamp Cave South`);
+}
+
+navGame.rainbowBridgeBuilt = true;
+const bridgedReach = bfsReachable(navGame, TANTEGEL_POS.x, TANTEGEL_POS.y);
+assert.ok(bridgedReach.has('31,49'), 'Charlock Castle must be reachable once Rainbow Bridge is built');
+console.log('✓ 120x120 Alefgard dimensions and full BFS landmark reachability passed');
 
 console.log('\n=================================================');
 console.log('ALL NES DRAGON WARRIOR SYSTEM TESTS PASSED!');

@@ -28,10 +28,10 @@ export class CombatEngine {
     if (!map.isOverworld && !DUNGEON_ENCOUNTERS[map.id]) return null;
 
     let rate = 0;
-    if (tileType === 'SWAMP' || tileType === 'BARRIER_FLOOR') rate = 0.125;
-    else if (tileType === 'FOREST' || tileType === 'HILL') rate = 0.095;
-    else if (tileType === 'DESERT' || tileType === 'STONE_FLOOR') rate = 0.075;
-    else if (tileType === 'GRASS' || tileType === 'BRIDGE') rate = 0.06;
+    if (tileType === 'SWAMP' || tileType === 'BARRIER_FLOOR') rate = map.isOverworld ? 0.095 : 0.125;
+    else if (tileType === 'FOREST' || tileType === 'HILL') rate = map.isOverworld ? 0.07 : 0.095;
+    else if (tileType === 'DESERT' || tileType === 'STONE_FLOOR') rate = map.isOverworld ? 0.06 : 0.075;
+    else if (tileType === 'GRASS' || tileType === 'BRIDGE') rate = map.isOverworld ? 0.045 : 0.06;
     else return null;
 
     if (Math.random() >= rate) return null;
