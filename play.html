@@ -56,9 +56,19 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    .game-stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
     /* Authentic 4:3 NES Screen Frame */
     #nes-screen {
       position: relative;
+      container-type: inline-size;
       width: min(94vw, calc(80dvh * 256 / 240));
       aspect-ratio: 256 / 240;
       background: #000000;
@@ -85,11 +95,11 @@
         0 0 0 3px #000000,
         inset 0 0 0 3px #000000,
         inset 0 0 0 5px #fcfcfc;
-      padding: 10px 12px;
+      padding: 10px 10px;
       font-family: 'Press Start 2P', monospace;
-      font-size: clamp(9px, 1.55vw, 13px);
+      font-size: clamp(8px, 2.55cqi, 13px);
       line-height: 1.65;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.3px;
       z-index: 20;
     }
 
@@ -105,19 +115,19 @@
     .win-title {
       position: absolute;
       top: -9px;
-      left: 14px;
+      left: 12px;
       background: #000000;
-      padding: 0 6px;
-      font-size: clamp(8px, 1.3vw, 11px);
+      padding: 0 5px;
+      font-size: clamp(7px, 2.2cqi, 11px);
       text-transform: uppercase;
     }
 
     /* Left Status Window */
     #status-box {
       top: 4%;
-      left: 3.5%;
+      left: 3%;
       min-width: 24%;
-      padding: 12px 12px 8px 12px;
+      padding: 12px 10px 8px 10px;
     }
 
     .stat-row {
@@ -130,14 +140,16 @@
     /* Right Command Window (2 columns x 4 rows) */
     #command-menu {
       top: 4%;
-      right: 3.5%;
-      width: 39%;
-      padding: 14px 12px 10px 12px;
+      right: 3%;
+      width: auto;
+      min-width: 42%;
+      max-width: 64%;
+      padding: 14px 10px 10px 10px;
     }
 
     .cmd-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: auto auto;
       gap: 4px 10px;
     }
 
@@ -296,9 +308,11 @@
     /* Combat Command Menu */
     #combat-cmd-menu {
       top: 4%;
-      right: 3.5%;
-      width: 38%;
-      padding: 14px 12px 10px 12px;
+      right: 3%;
+      width: auto;
+      min-width: 38%;
+      max-width: 58%;
+      padding: 14px 10px 10px 10px;
       z-index: 30;
     }
 
@@ -419,9 +433,77 @@
       .desktop-hint {
         display: none;
       }
-      .nes-win {
-        padding: 8px 9px;
-        font-size: clamp(11px, 2.5vw, 12px);
+    }
+
+    /* Handheld Landscape Layout: D-Pad Left | NES Screen Center | A/B Right */
+    @media (orientation: landscape) and (max-height: 540px) {
+      html, body {
+        justify-content: space-between;
+        gap: 4px;
+        padding:
+          max(4px, env(safe-area-inset-top, 0px))
+          max(10px, env(safe-area-inset-right, 0px))
+          max(4px, env(safe-area-inset-bottom, 0px))
+          max(10px, env(safe-area-inset-left, 0px));
+      }
+
+      .game-stage {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        justify-items: center;
+        gap: 12px;
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+      }
+
+      #nes-screen,
+      body:not(.pad-hidden) #nes-screen,
+      body.pad-shown #nes-screen {
+        grid-column: 2;
+        width: auto;
+        height: min(82dvh, calc(54vw * 240 / 256));
+        max-width: 100%;
+      }
+
+      #touch-controls:not(.force-hide) {
+        display: contents;
+      }
+
+      .dpad {
+        grid-column: 1;
+        grid-template-columns: repeat(3, 44px);
+        grid-template-rows: repeat(3, 44px);
+      }
+
+      .ab-buttons {
+        grid-column: 3;
+        gap: 12px;
+      }
+
+      .nes-action-btn {
+        width: 52px;
+        height: 52px;
+      }
+
+      .controls-footer {
+        font-size: 10px;
+        gap: 4px 6px;
+        padding: 0 4px;
+      }
+
+      .controls-footer button,
+      .controls-footer a.footer-link {
+        font-size: 10px;
+        padding: 4px 8px;
+        min-height: 32px;
+        min-width: 32px;
+      }
+
+      .desktop-hint,
+      .disclaimer-footer {
+        display: none;
       }
     }
 
@@ -588,6 +670,7 @@
   </style>
 </head>
 <body>
+  <div class="game-stage">
   <div id="nes-screen">
     <canvas id="nes-canvas" width="256" height="240"></canvas>
 
@@ -661,6 +744,7 @@
       <button type="button" class="nes-action-btn btn-b" data-btn="b" aria-label="B button: Back or cancel">B</button>
       <button type="button" class="nes-action-btn btn-a" data-btn="a" aria-label="A button: Command or confirm">A</button>
     </div>
+  </div>
   </div>
 
   <div class="controls-footer">
