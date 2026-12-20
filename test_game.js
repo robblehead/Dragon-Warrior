@@ -153,6 +153,21 @@ game.player.radiantSteps = 150;
 assert.equal(game.player.getLightRadius(), 3);
 console.log('✓ Rainbow Bridge and Dungeon Darkness light radius passed');
 
+// 11. Test Save Code export/import round-trip & validation
+game.player.stats.gold = 777;
+const code = game.exportSaveCode();
+assert.ok(code.startsWith('DW1:'), 'Save code must start with DW1: prefix');
+const badRes = game.importSaveCode('not-a-valid-code');
+assert.equal(badRes.ok, false, 'Corrupt save code must be rejected');
+
+const restoredGame = new DragonWarriorGame(true);
+const okRes = restoredGame.importSaveCode(code);
+assert.equal(okRes.ok, true, 'Valid save code must import cleanly');
+assert.equal(restoredGame.player.stats.gold, 777, 'Imported save must preserve gold');
+assert.equal(restoredGame.rainbowBridgeBuilt, true, 'Imported save must preserve world flags');
+assert.equal(restoredGame.currentMapId, 'overworld', 'Imported save must preserve map');
+console.log('✓ Save Code export/import and validation passed');
+
 console.log('\n=================================================');
 console.log('ALL NES DRAGON WARRIOR SYSTEM TESTS PASSED!');
 console.log('=================================================');

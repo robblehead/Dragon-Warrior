@@ -81,6 +81,138 @@ export class GameUI {
         this.game.saveGame();
       });
     }
+
+    this.bindTouchControls();
+    this.bindSaveCodeDialog();
+  }
+
+  bindTouchControls() {
+    const pad = document.getElementById('touch-controls');
+    const padToggle = document.getElementById('btn-pad-toggle');
+
+    if (pad && padToggle) {
+      padToggle.addEventListener('click', () => {
+        const isVisible = window.getComputedStyle(pad).display !== 'none';
+        if (isVisible) {
+          pad.classList.remove('force-show');
+          pad.classList.add('force-hide');
+          document.body.classList.remove('pad-shown');
+          document.body.classList.add('pad-hidden');
+        } else {
+          pad.classList.remove('force-hide');
+          pad.classList.add('force-show');
+          document.body.classList.remove('pad-hidden');
+          document.body.classList.add('pad-shown');
+        }
+      });
+    }
+
+    if (!pad) return;
+
+    pad.querySelectorAll('[data-dir]').forEach((btn) => {
+      const dir = btn.getAttribute('data-dir');
+      const release = () => {
+        btn.classList.remove('pressed');
+        this.game.setVirtualDirection(dir, false);
+      };
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        btn.setPointerCapture?.(e.pointerId);
+        btn.classList.add('pressed');
+        this.game.setVirtualDirection(dir, true);
+      });
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+    });
+
+    pad.querySelectorAll('[data-btn]').forEach((btn) => {
+      const action = btn.getAttribute('data-btn');
+      const release = () => btn.classList.remove('pressed');
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        this.game.triggerVirtualButton(action);
+      });
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('pointerleave', release);
+    });
+  }
+
+  bindSaveCodeDialog() {
+    const dialog = document.getElementById('save-code-dialog');
+    const openBtn = document.getElementById('btn-save-code');
+    const input = document.getElementById('save-code-input');
+    const status = document.getElementById('save-code-status');
+    const copyBtn = document.getElementById('btn-copy-code');
+    const loadBtn = document.getElementById('btn-load-code');
+
+    if (!dialog || !openBtn || !input) return;
+
+    const setStatus = (msg, isError = false) => {
+      if (!status) return;
+      status.textContent = msg;
+      status.style.color = isError ? '#f83800' : '#3cbcfc';
+    };
+
+    openBtn.addEventListener('click', () => {
+      this.game.heldDirs.clear();
+      if (this.mode === 'title') {
+        input.value = '';
+        setStatus('Paste a save code to continue thy quest.');
+      } else {
+        input.value = this.game.exportSaveCode();
+        setStatus('Current quest code ready to copy.');
+      }
+      dialog.showModal();
+    });
+
+    dialog.addEventListener('close', () => {
+      dialog.returnValue = '';
+    });
+
+    // Light-dismiss fallback for browsers without native closedby="any" (e.g. Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && outside(e)) dialog.close();
+      });
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        if (!input.value.trim()) {
+          setStatus('Nothing to copy yet — begin a quest first!', true);
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(input.value.trim());
+          setStatus('Save code copied to clipboard!');
+        } catch {
+          input.select();
+          setStatus('Select and copy the code above manually.');
+        }
+      });
+    }
+
+    if (loadBtn) {
+      loadBtn.addEventListener('click', () => {
+        const result = this.game.importSaveCode(input.value);
+        if (result.ok) {
+          dialog.close();
+        } else {
+          setStatus(result.error || 'Invalid save code.', true);
+        }
+      });
+    }
   }
 
   // ==========================================================================

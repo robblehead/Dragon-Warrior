@@ -8,6 +8,8 @@ import { CombatEngine } from './combat/combatEngine.js';
 import { GameUI } from './ui/hud.js';
 
 const SAVE_KEY = 'dragon_warrior_nes_save_v1';
+const SAVE_VERSION = 1;
+const SAVE_CODE_PREFIX = 'DW1:';
 
 const DIR_DELTAS = {
   up:    { dx: 0, dy: -1 },
@@ -55,32 +57,135 @@ export class DragonWarriorGame {
     }
   }
 
-  saveGame() {
+  getSavePayload() {
+    return {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      mapId: this.currentMapId,
+      x: this.player.x,
+      y: this.player.y,
+      dir: this.player.dir,
+      stats: { ...this.player.stats },
+      spells: [...this.player.spells],
+      inventory: { ...this.player.inventory },
+      torchSteps: this.player.torchSteps,
+      radiantSteps: this.player.radiantSteps,
+      repelSteps: this.player.repelSteps,
+      isCarryingPrincess: this.player.isCarryingPrincess,
+      openedChests: [...this.openedChests],
+      openedDoors: [...this.openedDoors],
+      defeatedBosses: [...this.defeatedBosses],
+      rainbowBridgeBuilt: this.rainbowBridgeBuilt,
+    };
+  }
+
+  validateAndApplySave(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Invalid save data');
+    }
+
+    const validDirs = ['up', 'down', 'left', 'right'];
+    const mapId = typeof data.mapId === 'string' && MAPS[data.mapId] ? data.mapId : 'tantegel_throne';
+    const targetMap = MAPS[mapId];
+    const maxX = Math.max(0, (targetMap.width || 1) - 1);
+    const maxY = Math.max(0, (targetMap.height || 1) - 1);
+    const defaultX = mapId === 'tantegel_throne' ? 5 : Math.floor(maxX / 2);
+    const defaultY = mapId === 'tantegel_throne' ? 2 : Math.floor(maxY / 2);
+    const x = Number.isFinite(data.x) ? Math.max(0, Math.min(maxX, Math.trunc(data.x))) : defaultX;
+    const y = Number.isFinite(data.y) ? Math.max(0, Math.min(maxY, Math.trunc(data.y))) : defaultY;
+    const dir = validDirs.includes(data.dir) ? data.dir : 'up';
+
+    const heroName = typeof data.stats?.name === 'string' && data.stats.name.trim()
+      ? data.stats.name.trim().slice(0, 12)
+      : 'ERDRICK';
+
+    this.player = new PlayerCharacter(heroName);
+    if (data.stats && typeof data.stats === 'object') {
+      Object.assign(this.player.stats, data.stats, { name: heroName });
+    }
+    this.player.spells = Array.isArray(data.spells)
+      ? data.spells.filter((s) => typeof s === 'string')
+      : [];
+    if (data.inventory && typeof data.inventory === 'object') {
+      Object.assign(this.player.inventory, data.inventory);
+    }
+    this.player.torchSteps = Number.isFinite(data.torchSteps) ? Math.max(0, Math.trunc(data.torchSteps)) : 0;
+    this.player.radiantSteps = Number.isFinite(data.radiantSteps) ? Math.max(0, Math.trunc(data.radiantSteps)) : 0;
+    this.player.repelSteps = Number.isFinite(data.repelSteps) ? Math.max(0, Math.trunc(data.repelSteps)) : 0;
+    this.player.isCarryingPrincess = Boolean(data.isCarryingPrincess);
+
+    this.openedChests = new Set(Array.isArray(data.openedChests) ? data.openedChests : []);
+    this.openedDoors = new Set(Array.isArray(data.openedDoors) ? data.openedDoors : []);
+    this.defeatedBosses = new Set(Array.isArray(data.defeatedBosses) ? data.defeatedBosses : []);
+    this.rainbowBridgeBuilt = Boolean(data.rainbowBridgeBuilt);
+
+    this.warpTo(mapId, x, y, dir, true);
+    this.ui?.updateStatusWindow();
+  }
+
+  saveGame(silent = false) {
     try {
-      const payload = {
-        mapId: this.currentMapId,
-        x: this.player.x,
-        y: this.player.y,
-        dir: this.player.dir,
-        stats: this.player.stats,
-        spells: this.player.spells,
-        inventory: this.player.inventory,
-        torchSteps: this.player.torchSteps,
-        radiantSteps: this.player.radiantSteps,
-        repelSteps: this.player.repelSteps,
-        isCarryingPrincess: this.player.isCarryingPrincess,
-        openedChests: [...this.openedChests],
-        openedDoors: [...this.openedDoors],
-        defeatedBosses: [...this.defeatedBosses],
-        rainbowBridgeBuilt: this.rainbowBridgeBuilt,
-      };
+      const payload = this.getSavePayload();
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-      soundEngine.playSFX('menu_select');
-      if (this.ui && this.ui.mode === 'none' && !this.combat.inCombat) {
-        this.ui.queueMessages(["Thy deeds have been recorded in the Imperial Scrolls!"]);
+      if (!silent) {
+        soundEngine.playSFX('menu_select');
+        if (this.ui && this.ui.mode === 'none' && !this.combat.inCombat) {
+          this.ui.queueMessages(["Thy deeds have been recorded in the Imperial Scrolls!"]);
+        }
       }
+      return true;
     } catch {
-      // Ignore storage failures
+      if (!silent && this.ui && this.ui.mode === 'none' && !this.combat.inCombat) {
+        this.ui.queueMessages([
+          "Browser storage is unavailable (Private Mode or full).",
+          "Use SAVE CODE below to copy thy progress safely!"
+        ]);
+      }
+      return false;
+    }
+  }
+
+  exportSaveCode() {
+    const json = JSON.stringify(this.getSavePayload());
+    const bytes = new TextEncoder().encode(json);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return SAVE_CODE_PREFIX + btoa(binary);
+  }
+
+  importSaveCode(rawCode) {
+    try {
+      const trimmed = String(rawCode || '').trim();
+      if (!trimmed) return { ok: false, error: 'Please paste a save code first.' };
+      const encoded = trimmed.startsWith(SAVE_CODE_PREFIX)
+        ? trimmed.slice(SAVE_CODE_PREFIX.length)
+        : trimmed;
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder().decode(bytes);
+      const data = JSON.parse(json);
+
+      soundEngine.init();
+      soundEngine.resume();
+      this.validateAndApplySave(data);
+
+      if (typeof document !== 'undefined') {
+        document.getElementById('title-screen')?.classList.add('hidden');
+        document.getElementById('status-box')?.classList.remove('hidden');
+      }
+      if (this.ui) {
+        this.ui.mode = 'none';
+        this.ui.queueMessages([`Thy Imperial Scroll has been restored, ${this.player.stats.name}!`]);
+      }
+      this.saveGame(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Invalid or corrupted save code.' };
     }
   }
 
@@ -89,23 +194,7 @@ export class DragonWarriorGame {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return this.startNewGame();
       const data = JSON.parse(raw);
-
-      this.player = new PlayerCharacter(data.stats?.name || 'ERDRICK');
-      Object.assign(this.player.stats, data.stats || {});
-      this.player.spells = Array.isArray(data.spells) ? [...data.spells] : [];
-      Object.assign(this.player.inventory, data.inventory || {});
-      this.player.torchSteps = data.torchSteps || 0;
-      this.player.radiantSteps = data.radiantSteps || 0;
-      this.player.repelSteps = data.repelSteps || 0;
-      this.player.isCarryingPrincess = Boolean(data.isCarryingPrincess);
-
-      this.openedChests = new Set(data.openedChests || []);
-      this.openedDoors = new Set(data.openedDoors || []);
-      this.defeatedBosses = new Set(data.defeatedBosses || []);
-      this.rainbowBridgeBuilt = Boolean(data.rainbowBridgeBuilt);
-
-      this.warpTo(data.mapId || 'tantegel_throne', data.x ?? 5, data.y ?? 2, data.dir || 'up', true);
-      this.ui?.updateStatusWindow();
+      this.validateAndApplySave(data);
       this.ui?.queueMessages([`Welcome back, ${this.player.stats.name}!`]);
     } catch {
       this.startNewGame();
@@ -750,8 +839,76 @@ export class DragonWarriorGame {
   // ==========================================================================
   // INPUT & GAME LOOP
   // ==========================================================================
+  isFormOrDialogFocused() {
+    if (typeof document === 'undefined') return false;
+    if (document.querySelector('dialog[open]')) return true;
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+
+  setVirtualDirection(dir, pressed) {
+    soundEngine.init();
+    soundEngine.resume();
+
+    if (!pressed) {
+      this.heldDirs.delete(dir);
+      return;
+    }
+
+    const dirToKey = {
+      up: 'ArrowUp',
+      down: 'ArrowDown',
+      left: 'ArrowLeft',
+      right: 'ArrowRight',
+    };
+
+    if (this.ui && this.ui.mode === 'none' && !this.ui.isMessageActive() && !this.combat.inCombat) {
+      this.heldDirs.add(dir);
+      if (!this.player.isMoving) {
+        this.tryMove(dir);
+      } else {
+        this.queuedTapDir = dir;
+      }
+    } else if (dirToKey[dir]) {
+      this.ui?.handleKeyDown(dirToKey[dir]);
+    }
+  }
+
+  triggerVirtualButton(button) {
+    soundEngine.init();
+    soundEngine.resume();
+    if (button === 'a') {
+      this.ui?.handleKeyDown('Enter');
+    } else if (button === 'b') {
+      this.ui?.handleKeyDown('Escape');
+    }
+  }
+
   bindGlobalInput() {
+    const unlockAudio = () => {
+      soundEngine.init();
+      soundEngine.resume();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.heldDirs.clear();
+        this.queuedTapDir = null;
+        this.music.pause();
+        soundEngine.suspend();
+      } else {
+        soundEngine.resume();
+        this.music.resume();
+      }
+    });
+
     window.addEventListener('keydown', (e) => {
+      if (this.isFormOrDialogFocused()) return;
+
       const navKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Escape', 'Backspace'];
       if (navKeys.includes(e.code)) {
         e.preventDefault();

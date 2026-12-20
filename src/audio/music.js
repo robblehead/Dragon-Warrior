@@ -7,6 +7,7 @@ class MusicManager {
   constructor() {
     this.currentTrack = null;
     this.isPlaying = false;
+    this.pausedTrack = null;
     this.loopTimeout = null;
     this.activeVoiceNodes = [];
   }
@@ -22,6 +23,21 @@ class MusicManager {
     this.activeVoiceNodes = [];
     this.isPlaying = false;
     this.currentTrack = null;
+    this.pausedTrack = null;
+  }
+
+  pause() {
+    if (!this.isPlaying || !this.currentTrack) return;
+    const trackToResume = this.currentTrack;
+    this.stop();
+    this.pausedTrack = trackToResume;
+  }
+
+  resume() {
+    if (!this.pausedTrack) return;
+    const trackName = this.pausedTrack;
+    this.pausedTrack = null;
+    this.playTrack(trackName);
   }
 
   playTrack(trackName) {
