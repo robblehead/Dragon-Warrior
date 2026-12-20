@@ -69,7 +69,7 @@ export class GameUI {
     const audioBtn = document.getElementById('btn-audio-toggle');
     if (audioBtn) {
       audioBtn.addEventListener('click', () => {
-        soundEngine.init();
+        soundEngine.unlock();
         const muted = soundEngine.toggleMute();
         audioBtn.textContent = muted ? 'AUDIO: OFF' : 'AUDIO: ON';
       });
@@ -253,8 +253,7 @@ export class GameUI {
   confirmTitleSelection() {
     const chosen = this.titleItems[this.titleIndex];
     if (!chosen) return;
-    soundEngine.init();
-    soundEngine.resume();
+    soundEngine.unlock();
     soundEngine.playSFX('menu_select');
     document.getElementById('title-screen')?.classList.add('hidden');
     document.getElementById('status-box')?.classList.remove('hidden');

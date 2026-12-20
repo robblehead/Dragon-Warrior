@@ -863,8 +863,7 @@ export class DragonWarriorGame {
   }
 
   setVirtualDirection(dir, pressed) {
-    soundEngine.init();
-    soundEngine.resume();
+    soundEngine.unlock();
 
     if (!pressed) {
       this.heldDirs.delete(dir);
@@ -891,8 +890,7 @@ export class DragonWarriorGame {
   }
 
   triggerVirtualButton(button) {
-    soundEngine.init();
-    soundEngine.resume();
+    soundEngine.unlock();
     if (button === 'a') {
       this.ui?.handleKeyDown('Enter');
     } else if (button === 'b') {
@@ -902,11 +900,12 @@ export class DragonWarriorGame {
 
   bindGlobalInput() {
     const unlockAudio = () => {
-      soundEngine.init();
-      soundEngine.resume();
+      soundEngine.unlock();
     };
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('touchend', unlockAudio, { passive: true });
+    window.addEventListener('click', unlockAudio, { passive: true });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

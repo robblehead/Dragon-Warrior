@@ -1,5 +1,8 @@
 // Authentic NES 2A03 APU Chiptune Sound Synthesizer (Pulse, Triangle, Noise)
 
+// Minimal 1-sample silent WAV data URI for legacy iOS Safari playback-session unlock
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -8,7 +11,24 @@ class SoundEngine {
     this.musicGain = null;
     this.sfxGain = null;
     this.initialized = false;
+    this.iosUnlocked = false;
     this.noiseBuffer = null;
+    this.onUnlockCallbacks = [];
+  }
+
+  onUnlock(cb) {
+    if (typeof cb === 'function') this.onUnlockCallbacks.push(cb);
+  }
+
+  configureIOSAudioSession() {
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      try {
+        // Routes Web Audio through media playback channel on iOS 16.4+/17+ (plays even with Silent switch on)
+        navigator.audioSession.type = 'playback';
+      } catch {
+        // Ignore if unsupported
+      }
+    }
   }
 
   init() {
@@ -17,10 +37,11 @@ class SoundEngine {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
 
+    this.configureIOSAudioSession();
     this.ctx = new AudioContext();
 
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.75, this.ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.75, this.ctx.currentTime);
     this.masterGain.connect(this.ctx.destination);
 
     this.musicGain = this.ctx.createGain();
@@ -43,15 +64,54 @@ class SoundEngine {
     }
 
     this.initialized = true;
-    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
-      this.ctx.resume().catch(() => {});
+    this.resume();
+  }
+
+  unlock() {
+    this.configureIOSAudioSession();
+    this.init();
+    if (!this.ctx) return Promise.resolve();
+
+    // Play a 1-sample silent buffer inside the user gesture to wake iOS Web Audio
+    if (!this.iosUnlocked) {
+      try {
+        const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore
+      }
+
+      // Legacy iOS fallback: nudge media playback session with a silent <audio> element
+      if (typeof Audio !== 'undefined' && !(typeof navigator !== 'undefined' && navigator.audioSession)) {
+        try {
+          const el = new Audio(SILENT_WAV_DATA_URI);
+          el.setAttribute('playsinline', '');
+          el.play().catch(() => {});
+        } catch {
+          // Ignore
+        }
+      }
+      this.iosUnlocked = true;
     }
+
+    return this.resume();
   }
 
   resume() {
-    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
-      this.ctx.resume().catch(() => {});
+    if (!this.ctx) return Promise.resolve();
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      return this.ctx.resume().then(() => {
+        if (this.ctx?.state === 'running') {
+          this.onUnlockCallbacks.forEach((cb) => {
+            try { cb(); } catch {}
+          });
+        }
+      }).catch(() => {});
     }
+    return Promise.resolve();
   }
 
   suspend() {

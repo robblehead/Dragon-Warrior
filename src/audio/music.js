@@ -8,8 +8,17 @@ class MusicManager {
     this.currentTrack = null;
     this.isPlaying = false;
     this.pausedTrack = null;
+    this.pendingUnlockTrack = null;
     this.loopTimeout = null;
     this.activeVoiceNodes = [];
+
+    soundEngine.onUnlock(() => {
+      if (this.pendingUnlockTrack) {
+        const track = this.pendingUnlockTrack;
+        this.pendingUnlockTrack = null;
+        this.playTrack(track);
+      }
+    });
   }
 
   stop() {
@@ -24,6 +33,7 @@ class MusicManager {
     this.isPlaying = false;
     this.currentTrack = null;
     this.pausedTrack = null;
+    this.pendingUnlockTrack = null;
   }
 
   pause() {
@@ -45,6 +55,15 @@ class MusicManager {
     this.stop();
     soundEngine.init();
     soundEngine.resume();
+
+    const ctx = soundEngine.ctx;
+    if (!ctx) return;
+
+    // On iOS Safari, wait until AudioContext is actually running before scheduling oscillators
+    if (ctx.state !== 'running') {
+      this.pendingUnlockTrack = trackName;
+      return;
+    }
 
     this.currentTrack = trackName;
     this.isPlaying = true;
