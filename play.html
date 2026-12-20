@@ -41,7 +41,12 @@
       user-select: none;
     }
 
-    html, body {
+    html {
+      width: 100%;
+      background: #000000;
+    }
+
+    body {
       width: 100%;
       min-height: 100dvh;
       background: #000000;
@@ -393,6 +398,20 @@
       border-color: #fcfcfc;
     }
 
+    .desktop-hint {
+      font-size: 11px;
+      color: #9a9a9a;
+      text-align: center;
+      line-height: 1.5;
+      max-width: 96vw;
+      padding: 0 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px 18px;
+    }
+
     .disclaimer-footer {
       font-size: 11px;
       color: #9a9a9a;
@@ -462,7 +481,7 @@
 
     /* Handheld Landscape Layout: D-Pad Left | NES Screen Center | A/B Right */
     @media (orientation: landscape) and (max-height: 540px) {
-      html, body {
+      body {
         justify-content: space-between;
         gap: 4px;
         padding:
@@ -775,11 +794,16 @@
   <div class="controls-footer">
     <a href="./" class="footer-link">HOME</a>
     <span id="location-label">TANTEGEL CASTLE 2F</span>
-    <span class="desktop-hint">| ARROWS/WASD: MOVE | ENTER/SPACE/Z: OK | ESC/X: BACK</span>
     <button id="btn-save-game" type="button">SAVE</button>
     <button id="btn-save-code" type="button">SAVE CODE</button>
     <button id="btn-audio-toggle" type="button">AUDIO: ON</button>
     <button id="btn-pad-toggle" type="button">PAD</button>
+  </div>
+
+  <div class="desktop-hint">
+    <span>ARROWS/WASD: MOVE</span>
+    <span>ENTER/SPACE/Z: OK</span>
+    <span>ESC/X: BACK</span>
   </div>
 
   <footer class="disclaimer-footer">
