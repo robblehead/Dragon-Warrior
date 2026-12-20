@@ -394,12 +394,31 @@
     }
 
     .disclaimer-footer {
-      font-size: 10px;
+      font-size: 11px;
       color: #9a9a9a;
       text-align: center;
       line-height: 1.6;
       max-width: 92vw;
       padding-bottom: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px 12px;
+    }
+
+    .disclaimer-footer a {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .disclaimer-footer a:hover {
+      color: #fcfcfc;
+    }
+
+    .disclaimer-footer a:focus-visible {
+      outline: 2px solid #f8b800;
+      outline-offset: 2px;
     }
 
     /* On-screen NES Touch Controller */
@@ -763,9 +782,10 @@
     <button id="btn-pad-toggle" type="button">PAD</button>
   </div>
 
-  <div class="disclaimer-footer">
-    Unofficial non-commercial fan tribute — not affiliated with Square Enix.
-  </div>
+  <footer class="disclaimer-footer">
+    <span>Unofficial non-commercial fan tribute — not affiliated with Square Enix.</span>
+    <span>Built by <a href="https://howell-solutions.com/" target="_blank" rel="noopener">Howell Solutions</a></span>
+  </footer>
 
   <!-- Native Modal Dialog for Export / Import Save Code -->
   <dialog id="save-code-dialog" closedby="any" aria-labelledby="save-code-title">

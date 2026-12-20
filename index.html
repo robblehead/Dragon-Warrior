@@ -410,6 +410,17 @@
       gap: 8px;
     }
 
+    .site-footer a {
+      color: var(--fg-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      transition: color 0.14s ease-out;
+    }
+
+    .site-footer a:hover {
+      color: var(--fg);
+    }
+
     @media (max-width: 600px) {
       .hero {
         padding-top: 24px;
@@ -573,6 +584,7 @@
 
     <footer class="site-footer">
       <p>Unofficial, non-commercial fan tribute built with HTML5 Canvas &amp; Web Audio — not affiliated with or endorsed by Square Enix.</p>
+      <p>Built by <a href="https://howell-solutions.com/" target="_blank" rel="noopener">Howell Solutions</a></p>
     </footer>
   </div>
 
