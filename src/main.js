@@ -1,4 +1,5 @@
 // Dragon Warrior (NES Edition) - Master Game Orchestrator
+import './analytics.js';
 import { soundEngine } from './audio/synth.js';
 import { musicManager } from './audio/music.js';
 import { NESRenderer } from './graphics/renderer.js';

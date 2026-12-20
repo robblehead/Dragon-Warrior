@@ -1,4 +1,5 @@
 // Live 8-bit NES Hero Scene for ErdrickWarrior.com landing page
+import './analytics.js';
 const SAVE_KEY = 'dragon_warrior_nes_save_v1';
 
 function initSaveBadge() {
