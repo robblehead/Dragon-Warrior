@@ -1,7 +1,30 @@
 // Authentic NES 2A03 APU Chiptune Sound Synthesizer (Pulse, Triangle, Noise)
 
-// Minimal 1-sample silent WAV data URI for legacy iOS Safari playback-session unlock
-const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+function createSilentWavUrl() {
+  // 0.25s of 8kHz 8-bit mono silence (0x80 = zero-crossing in unsigned 8-bit PCM)
+  const sampleRate = 8000;
+  const numSamples = 2000;
+  const buf = new ArrayBuffer(44 + numSamples);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); // 8-bit
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples, true);
+  new Uint8Array(buf, 44).fill(128);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
 
 class SoundEngine {
   constructor() {
@@ -11,7 +34,7 @@ class SoundEngine {
     this.musicGain = null;
     this.sfxGain = null;
     this.initialized = false;
-    this.iosUnlocked = false;
+    this.iosKeepAliveEl = null;
     this.noiseBuffer = null;
     this.onUnlockCallbacks = [];
   }
@@ -20,14 +43,39 @@ class SoundEngine {
     if (typeof cb === 'function') this.onUnlockCallbacks.push(cb);
   }
 
+  notifyUnlocked() {
+    this.onUnlockCallbacks.forEach((cb) => {
+      try { cb(); } catch {}
+    });
+  }
+
   configureIOSAudioSession() {
     if (typeof navigator !== 'undefined' && navigator.audioSession) {
       try {
-        // Routes Web Audio through media playback channel on iOS 16.4+/17+ (plays even with Silent switch on)
+        // Routes Web Audio through media playback channel on iOS 16.4+/17+ (plays even with Silent Mode on)
         navigator.audioSession.type = 'playback';
       } catch {
         // Ignore if unsupported
       }
+    }
+  }
+
+  ensureIOSKeepAlive() {
+    if (typeof Audio === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    if (!this.iosKeepAliveEl) {
+      try {
+        const el = new Audio(createSilentWavUrl());
+        el.loop = true;
+        el.playsInline = true;
+        el.setAttribute('playsinline', '');
+        el.setAttribute('x-webkit-airplay', 'deny');
+        this.iosKeepAliveEl = el;
+      } catch {
+        return;
+      }
+    }
+    if (!this.isMuted && this.iosKeepAliveEl.paused) {
+      this.iosKeepAliveEl.play().catch(() => {});
     }
   }
 
@@ -39,6 +87,11 @@ class SoundEngine {
 
     this.configureIOSAudioSession();
     this.ctx = new AudioContext();
+    this.ctx.onstatechange = () => {
+      if (this.ctx?.state === 'running') {
+        this.notifyUnlocked();
+      }
+    };
 
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.75, this.ctx.currentTime);
@@ -72,8 +125,11 @@ class SoundEngine {
     this.init();
     if (!this.ctx) return Promise.resolve();
 
-    // Play a 1-sample silent buffer inside the user gesture to wake iOS Web Audio
-    if (!this.iosUnlocked) {
+    // Keep iOS media playback session active so Web Audio plays even in Silent Mode
+    this.ensureIOSKeepAlive();
+
+    // Play a 1-sample silent Web Audio buffer inside the gesture until running
+    if (this.ctx.state !== 'running') {
       try {
         const silentBuf = this.ctx.createBuffer(1, 1, 22050);
         const src = this.ctx.createBufferSource();
@@ -83,18 +139,6 @@ class SoundEngine {
       } catch {
         // Ignore
       }
-
-      // Legacy iOS fallback: nudge media playback session with a silent <audio> element
-      if (typeof Audio !== 'undefined' && !(typeof navigator !== 'undefined' && navigator.audioSession)) {
-        try {
-          const el = new Audio(SILENT_WAV_DATA_URI);
-          el.setAttribute('playsinline', '');
-          el.play().catch(() => {});
-        } catch {
-          // Ignore
-        }
-      }
-      this.iosUnlocked = true;
     }
 
     return this.resume();
@@ -105,16 +149,20 @@ class SoundEngine {
     if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
       return this.ctx.resume().then(() => {
         if (this.ctx?.state === 'running') {
-          this.onUnlockCallbacks.forEach((cb) => {
-            try { cb(); } catch {}
-          });
+          this.notifyUnlocked();
         }
       }).catch(() => {});
+    }
+    if (this.ctx.state === 'running') {
+      this.notifyUnlocked();
     }
     return Promise.resolve();
   }
 
   suspend() {
+    if (this.iosKeepAliveEl && !this.iosKeepAliveEl.paused) {
+      try { this.iosKeepAliveEl.pause(); } catch {}
+    }
     if (this.ctx && this.ctx.state === 'running') {
       this.ctx.suspend().catch(() => {});
     }
@@ -122,6 +170,13 @@ class SoundEngine {
 
   setMuted(muted) {
     this.isMuted = muted;
+    if (this.iosKeepAliveEl) {
+      if (muted) {
+        try { this.iosKeepAliveEl.pause(); } catch {}
+      } else {
+        this.iosKeepAliveEl.play().catch(() => {});
+      }
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(muted ? 0 : 0.75, this.ctx.currentTime);
     }
