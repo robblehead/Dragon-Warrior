@@ -18,7 +18,7 @@
   "author": "",
   "license": "MIT",
   "type": "module",
-  "dependencies": {
-    "vite": "^8.2.2"
+  "devDependencies": {
+    "vite": "^8.4.4"
   }
 }
