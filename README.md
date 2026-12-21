@@ -2,6 +2,8 @@
 
 An authentic 8-bit recreation of the 1989 NES classic **Dragon Warrior** (*Dragon Quest*), built with a native 256×240 pixel-art HTML5 Canvas renderer and a Web Audio 2A03 APU chiptune synthesizer.
 
+**Play online:** [erdrickwarrior.com](https://erdrickwarrior.com/)
+
 ---
 
 ## Features
@@ -38,7 +40,7 @@ An authentic 8-bit recreation of the 1989 NES classic **Dragon Warrior** (*Drago
 
 ---
 
-## Getting Started
+## Local Development
 
 ```bash
 npm install
@@ -48,6 +50,6 @@ npm run dev
 Run system tests and production build:
 
 ```bash
-node test_game.js
+npm test
 npm run build
 ```
