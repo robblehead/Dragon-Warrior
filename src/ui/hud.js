@@ -20,6 +20,14 @@ export const COMBAT_COMMANDS = [
   { id: 'item',  label: 'ITEM' },
 ];
 
+// Build text nodes rather than HTML strings so game data can never be parsed as markup
+function createSpan(text, className = '') {
+  const span = document.createElement('span');
+  if (className) span.className = className;
+  span.textContent = text;
+  return span;
+}
+
 export class GameUI {
   constructor(game) {
     this.game = game;
@@ -313,22 +321,42 @@ export class GameUI {
     if (p.inventory.fairyFlute) relics.push('FAIRY FLUTE');
     if (p.inventory.gwaelinLove) relics.push("GWAELIN'S LOVE");
 
-    el.innerHTML = `
-      <div class="stat-row"><span>STRENGTH</span><span>${p.stats.strength}</span></div>
-      <div class="stat-row"><span>AGILITY</span><span>${p.stats.agility}</span></div>
-      <div class="stat-row"><span>MAX HP</span><span>${p.stats.maxHp}</span></div>
-      <div class="stat-row"><span>MAX MP</span><span>${p.stats.maxMp}</span></div>
-      <div class="stat-row"><span>ATTACK</span><span>${p.getAttackPower()}</span></div>
-      <div class="stat-row"><span>DEFENSE</span><span>${p.getDefensePower()}</span></div>
-      <div class="stat-row"><span>NEXT LV</span><span>${nextExpStr}</span></div>
-      <div class="detail-divider"></div>
-      <div class="stat-row"><span>WEAPON</span><span>${p.stats.weapon}</span></div>
-      <div class="stat-row"><span>ARMOR</span><span>${p.stats.armor}</span></div>
-      <div class="stat-row"><span>SHIELD</span><span>${p.stats.shield}</span></div>
-      <div class="detail-divider"></div>
-      <div style="font-size: 9px; color: #bcbcbc;">KEYS:${p.inventory.magicKeys} HERBS:${p.inventory.herbs}</div>
-      ${relics.length ? `<div style="font-size: 8px; color: #f8b800; margin-top: 4px;">${relics.join(', ')}</div>` : ''}
-    `;
+    const statRow = (label, value) => {
+      const row = document.createElement('div');
+      row.className = 'stat-row';
+      row.append(createSpan(label), createSpan(value));
+      return row;
+    };
+    const divider = () => {
+      const div = document.createElement('div');
+      div.className = 'detail-divider';
+      return div;
+    };
+    const note = (text, cssText) => {
+      const div = document.createElement('div');
+      div.style.cssText = cssText;
+      div.textContent = text;
+      return div;
+    };
+
+    el.replaceChildren(
+      statRow('STRENGTH', p.stats.strength),
+      statRow('AGILITY', p.stats.agility),
+      statRow('MAX HP', p.stats.maxHp),
+      statRow('MAX MP', p.stats.maxMp),
+      statRow('ATTACK', p.getAttackPower()),
+      statRow('DEFENSE', p.getDefensePower()),
+      statRow('NEXT LV', nextExpStr),
+      divider(),
+      statRow('WEAPON', p.stats.weapon),
+      statRow('ARMOR', p.stats.armor),
+      statRow('SHIELD', p.stats.shield),
+      divider(),
+      note(`KEYS:${p.inventory.magicKeys} HERBS:${p.inventory.herbs}`, 'font-size: 9px; color: #bcbcbc;'),
+    );
+    if (relics.length) {
+      el.append(note(relics.join(', '), 'font-size: 8px; color: #f8b800; margin-top: 4px;'));
+    }
 
     this.closeAllFieldWindows();
     win.classList.remove('hidden');
@@ -420,14 +448,11 @@ export class GameUI {
     this.subItems.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = `sub-option-row ${idx === this.subIndex ? 'selected' : ''} ${item.disabled ? 'disabled' : ''}`;
-      const rightTxt = item.rightText ? `<span>${item.rightText}</span>` : '';
-      row.innerHTML = `
-        <div class="sub-option-left">
-          <span class="cursor-glyph">▶</span>
-          <span>${item.label}</span>
-        </div>
-        ${rightTxt}
-      `;
+      const left = document.createElement('div');
+      left.className = 'sub-option-left';
+      left.append(createSpan('▶', 'cursor-glyph'), createSpan(item.label));
+      row.append(left);
+      if (item.rightText) row.append(createSpan(item.rightText));
       row.onclick = () => {
         this.subIndex = idx;
         this.confirmSubMenuSelection();

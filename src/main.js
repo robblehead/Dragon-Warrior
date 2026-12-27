@@ -3,7 +3,7 @@ import './analytics.js';
 import { soundEngine } from './audio/synth.js';
 import { musicManager } from './audio/music.js';
 import { NESRenderer } from './graphics/renderer.js';
-import { PlayerCharacter, ARMORS, WEAPONS } from './entities/player.js';
+import { PlayerCharacter, ARMORS, WEAPONS, SHIELDS, SPELL_COSTS } from './entities/player.js';
 import { MAPS, CHAR_TO_TILE, SOLID_TILES, TANTEGEL_POS, RAINBOW_BRIDGE_POS, RAINBOW_CAPE_POS } from './world/maps.js';
 import { CombatEngine } from './combat/combatEngine.js';
 import { GameUI } from './ui/hud.js';
@@ -11,6 +11,33 @@ import { GameUI } from './ui/hud.js';
 const SAVE_KEY = 'dragon_warrior_nes_save_v1';
 const SAVE_VERSION = 2;
 const SAVE_CODE_PREFIX = 'DW1:';
+
+// Object.hasOwn needs Safari 15.4+; the build targets Safari 14
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+const MAX_SAVED_NUMBER = 99999;
+const SAVED_EQUIPMENT = { weapon: WEAPONS, armor: ARMORS, shield: SHIELDS };
+
+// Save codes are untrusted input: copy only fields the game already defines, and only
+// when the value has the expected type. Anything else keeps its new-game default.
+function applySavedFields(target, saved) {
+  if (!saved || typeof saved !== 'object') return;
+  for (const key of Object.keys(target)) {
+    if (!hasOwn(saved, key)) continue;
+    const value = saved[key];
+    if (hasOwn(SAVED_EQUIPMENT, key)) {
+      if (typeof value === 'string' && hasOwn(SAVED_EQUIPMENT[key], value)) target[key] = value;
+    } else if (typeof target[key] === 'number') {
+      if (Number.isFinite(value)) target[key] = Math.max(0, Math.min(MAX_SAVED_NUMBER, Math.trunc(value)));
+    } else if (typeof target[key] === 'boolean') {
+      target[key] = Boolean(value);
+    }
+  }
+}
+
+function savedStringSet(values) {
+  return new Set(Array.isArray(values) ? values.filter((v) => typeof v === 'string') : []);
+}
 
 const DIR_DELTAS = {
   up:    { dx: 0, dy: -1 },
@@ -111,23 +138,23 @@ export class DragonWarriorGame {
       : 'ERDRICK';
 
     this.player = new PlayerCharacter(heroName);
-    if (data.stats && typeof data.stats === 'object') {
-      Object.assign(this.player.stats, data.stats, { name: heroName });
-    }
+    const { stats, inventory } = this.player;
+    applySavedFields(stats, data.stats);
+    stats.level = Math.max(1, Math.min(30, stats.level));
+    stats.hp = Math.min(stats.hp, stats.maxHp);
+    stats.mp = Math.min(stats.mp, stats.maxMp);
     this.player.spells = Array.isArray(data.spells)
-      ? data.spells.filter((s) => typeof s === 'string')
+      ? data.spells.filter((s) => typeof s === 'string' && hasOwn(SPELL_COSTS, s))
       : [];
-    if (data.inventory && typeof data.inventory === 'object') {
-      Object.assign(this.player.inventory, data.inventory);
-    }
+    applySavedFields(inventory, data.inventory);
     this.player.torchSteps = Number.isFinite(data.torchSteps) ? Math.max(0, Math.trunc(data.torchSteps)) : 0;
     this.player.radiantSteps = Number.isFinite(data.radiantSteps) ? Math.max(0, Math.trunc(data.radiantSteps)) : 0;
     this.player.repelSteps = Number.isFinite(data.repelSteps) ? Math.max(0, Math.trunc(data.repelSteps)) : 0;
     this.player.isCarryingPrincess = Boolean(data.isCarryingPrincess);
 
-    this.openedChests = new Set(Array.isArray(data.openedChests) ? data.openedChests : []);
-    this.openedDoors = new Set(Array.isArray(data.openedDoors) ? data.openedDoors : []);
-    this.defeatedBosses = new Set(Array.isArray(data.defeatedBosses) ? data.defeatedBosses : []);
+    this.openedChests = savedStringSet(data.openedChests);
+    this.openedDoors = savedStringSet(data.openedDoors);
+    this.defeatedBosses = savedStringSet(data.defeatedBosses);
     this.rainbowBridgeBuilt = Boolean(data.rainbowBridgeBuilt);
 
     this.warpTo(mapId, x, y, dir, true);
