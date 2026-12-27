@@ -170,6 +170,34 @@ assert.equal(restoredGame.currentMapId, 'overworld', 'Imported save must preserv
 assert.equal(restoredGame.player.x, RAINBOW_CAPE_POS.x, 'Imported save must preserve player X coordinate');
 assert.equal(restoredGame.player.y, RAINBOW_CAPE_POS.y, 'Imported save must preserve player Y coordinate');
 
+// Untrusted save codes must not inject markup, unknown fields or wrong types into game state
+const markup = '<img src=x onerror=alert(1)>';
+const hostileJson = JSON.stringify({
+  version: 2, mapId: 'overworld', x: 5, y: 5,
+  stats: { name: 'ERDRICK', strength: markup, level: 999, hp: 5000, maxHp: 50, gold: -5, weapon: markup, armor: 'constructor', shield: 'Small Shield', extra: markup },
+  inventory: { herbs: markup, magicKeys: 3, fairyFlute: true, extra: markup },
+  spells: ['HEAL', markup, 'toString'],
+  openedChests: ['a', { b: 1 }],
+}).replace('"stats":{', '"stats":{"__proto__":{"polluted":true},');
+const hostileGame = new DragonWarriorGame(true);
+assert.equal(hostileGame.importSaveCode('DW1:' + Buffer.from(hostileJson, 'utf8').toString('base64')).ok, true);
+const hostile = hostileGame.player;
+assert.equal(hostile.stats.strength, 4, 'Non-numeric stat must fall back to default');
+assert.equal(hostile.stats.level, 30, 'Level must be clamped');
+assert.equal(hostile.stats.hp, 50, 'HP must be clamped to max HP');
+assert.equal(hostile.stats.gold, 0, 'Negative gold must be clamped');
+assert.equal(hostile.stats.weapon, 'None', 'Unknown weapon must be rejected');
+assert.equal(hostile.stats.armor, 'None', 'Inherited object keys must not count as armor');
+assert.equal(hostile.stats.shield, 'Small Shield', 'Known shield must be preserved');
+assert.equal(hostile.stats.polluted, undefined, 'Save must not replace the stats prototype');
+assert.equal('extra' in hostile.stats || 'extra' in hostile.inventory, false, 'Unknown fields must be dropped');
+assert.equal(hostile.inventory.herbs, 0);
+assert.equal(hostile.inventory.magicKeys, 3);
+assert.equal(hostile.inventory.fairyFlute, true);
+assert.deepEqual(hostile.spells, ['HEAL'], 'Unknown spells must be dropped');
+assert.deepEqual([...hostileGame.openedChests], ['a']);
+assert.ok(!JSON.stringify(hostileGame.getSavePayload()).includes('onerror'), 'Markup must not persist');
+
 // v1 (64x64) overworld save must safely migrate to Tantegel on 120x120 map
 const v1Payload = { version: 1, mapId: 'overworld', x: 23, y: 30, dir: 'left', stats: { name: 'ERDRICK', gold: 500 } };
 const v1Code = 'DW1:' + Buffer.from(JSON.stringify(v1Payload), 'utf8').toString('base64');
