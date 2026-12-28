@@ -13,6 +13,7 @@ export default defineConfig({
   },
   build: {
     target: ['es2020', 'safari14'],
+    assetsDir: 'static',
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),

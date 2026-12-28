@@ -32,3 +32,23 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Trigger Cloudflare Pages deploy hook
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "Missing CLOUDFLARE_PAGES_DEPLOY_HOOK secret" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null -X POST "$DEPLOY_HOOK_URL"
