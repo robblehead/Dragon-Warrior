@@ -14,6 +14,13 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://erdrickwarrior.com/og-preview.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Erdrick" />
   <title>Play — Dragon Warrior (NES Edition)</title>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-PSFC8SPXNF"></script>
   <style>
@@ -44,6 +51,7 @@
     html {
       width: 100%;
       background: #000000;
+      overscroll-behavior: none;
     }
 
     body {
@@ -53,6 +61,7 @@
       color: #fcfcfc;
       font-family: 'Press Start 2P', monospace;
       overflow-y: auto;
+      overscroll-behavior: none;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -449,6 +458,7 @@
       padding: 6px 10px;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
       touch-action: none;
       flex-shrink: 0;
     }
